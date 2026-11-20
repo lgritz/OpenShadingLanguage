@@ -147,6 +147,11 @@ its own branch off main for a separate PR, and is also included on lg-fuzz:
 | 6 %structfields on non-struct | `lg-oso-structfields` | new `testsuite/oso-bad-structfields` |
 | 7 %argderivs before any op | `lg-oso-argderivs` | new `testsuite/oso-bad-argderivs` |
 | 8 normalize() of non-triple | `lg-constfold-normalize` | reproducer only (JIT also assumes a triple) |
+| 9 jump to one past last op | `lg-oso-jumps-end` | extended `testsuite/oso-bad-jumps` |
+| 10 empty main section (lexer sign bug) | `lg-oso-lexer-sign` | new `testsuite/oso-bad-maincode` |
+| 11 op arity (aassign with 1 arg) | `lg-oso-arity` | new `testsuite/oso-bad-arity` |
+| 12 format() of non-string | `lg-constfold-format` | reproducer only (JIT also assumes a string) |
+| 13 getmatrix with 0 args | `lg-oso-getmatrix-hint` | none (UBSan only; arity check rejects such ops after) |
 
 1. **CRASH -- heap-buffer-overflow WRITE in `OSOProcessorBase::find_conditionals()`**
    (`src/liboslexec/runtimeoptimize.cpp:1097`), found in the first seconds of
@@ -213,6 +218,37 @@ its own branch off main for a separate PR, and is also included on lg-fuzz:
    `crash_oso_crash-365e3f31...`. This is one instance of a general gap: the
    loader does not check op argument types, and most constant folders (and
    the JIT) assume oslc-correct types, guarded only by `OSL_DASSERT`.
+
+9. **CRASH -- heap-buffer-overflow READ in `find_basic_blocks()`**, CI run
+   44702850576. A mutated .oso jumped to one past the last op, which the
+   finding-1 check allowed; `block_begin` has one entry per op. oslc's
+   furthest jump is the final `end` op, so targets must now be `< nops`.
+   Artifact `crash_oso_crash-fabec0c2...`.
+
+10. **CRASH -- heap-buffer-overflow READ in `collapse_ops()`**, same run.
+    The oso lexer's catch-all returned a signed char, so a byte >= 0x80
+    became a negative token that Bison took as end of input; the parse
+    "succeeded" right after `code ___main___`, leaving maincodebegin ==
+    nops. Fixed the cast, and the loader now rejects an empty main section
+    (also reachable by plain truncation). Artifact
+    `crash_oso_crash-fa9cfea7...`.
+
+11. **CRASH -- null deref in `constfold_aassign`**, same run. An aassign
+    with 1 arg; the folder read args 1 and 2. Fixed generally: the op
+    descriptor table now has min/max arg counts per op, enforced by the
+    loader (debug-asserted at folder/codegen dispatch). Ops with optional
+    args (noise, texture, etc.) still pick args by type, so type-dependent
+    over-reads remain possible until the loader checks arg types. Artifact
+    `crash_oso_crash-7788b1c4...`.
+
+12. **CRASH -- heap-buffer-overflow READ in `constfold_format`**, same run.
+    Format argument was an int constant. Folder now requires a string.
+    Artifact `crash_oso_crash-f9439232...`.
+
+13. **UBSan -- negative shift in `Opcode::argwrite/argread`**, every worker
+    of the same run at startup (a seed triggers it; non-fatal). The
+    getmatrix `%argrw` compatibility fixup marked arg `m_nargs - 1` with
+    `m_nargs == 0`. Now skipped when there are no args.
 
 Performance (T012/T013): 1425 seeds (1416 compiled of 1438 shaders = 98.5%,
 22 intentional compile failures, 9 hand-written .oso). Seeds-only pass: no
