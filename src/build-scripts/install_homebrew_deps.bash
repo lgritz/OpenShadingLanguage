@@ -21,6 +21,8 @@ fi
 
 # set -ex
 
+export HOMEBREW_PREFIX=${HOMEBREW_PREFIX:-$(brew --prefix)}
+
 if [[ "${DO_BREW_UPDATE:=0}" != "0" ]] ; then
     brew update >/dev/null
 fi
@@ -28,7 +30,10 @@ echo ""
 echo "Before my brew installs:"
 brew list --versions
 
-if [[ "$OSL_BREW_INSTALL_PACKAGES" == "" ]] ; then
+if [[ "$OSL_BREW_INSTALL_PACKAGES" == "0" ]] ; then
+    echo "Skipping brew install"
+    OSL_BREW_INSTALL_PACKAGES=""
+elif [[ "$OSL_BREW_INSTALL_PACKAGES" == "" ]] ; then
     OSL_BREW_INSTALL_PACKAGES=" \
         bison \
         ccache \
@@ -64,8 +69,14 @@ echo ""
 echo "After brew installs:"
 brew list --versions
 
-# Needed on some systems
-pip${PYTHON_VERSION} install numpy || true
+# Homebrew's numpy only serves Homebrew's current default python. If the
+# requested python version isn't that one, pip install numpy for it.
+if [[ "${PYTHON_VERSION:-}" != "" ]] && command -v python${PYTHON_VERSION} > /dev/null \
+   && ! python${PYTHON_VERSION} -c "import numpy" 2> /dev/null ; then
+    echo "Installing numpy via pip for python${PYTHON_VERSION}"
+    python${PYTHON_VERSION} -m pip install --user --break-system-packages numpy || true
+fi
+
 
 # nanobind is only needed for the non-default python binding backends. If it
 # can't be installed, the build falls back to CMake building it locally.
