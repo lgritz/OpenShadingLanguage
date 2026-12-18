@@ -401,7 +401,7 @@ jobs:
                             xLLVMBREWVER="@18"
                             INSTALL_OPENVDB=0 INSTALL_QT=0
                             DO_BREW_UPDATE=0
-                            OSL_BREW_INSTALL_PACKAGES="imath"
+                            OSL_BREW_INSTALL_PACKAGES="imath pugixml"
             # required_deps: none
           - desc: MacOS-15-ARM aclang17/C++17/py3.13 llvm23 oiio-main
             runner: macos-15
