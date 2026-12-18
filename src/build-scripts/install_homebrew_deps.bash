@@ -41,7 +41,6 @@ elif [[ "$OSL_BREW_INSTALL_PACKAGES" == "" ]] ; then
         flex \
         fmt \
         imath \
-        llvm${LLVMBREWVER} \
         ninja \
         numpy \
         opencolorio \
@@ -53,6 +52,10 @@ elif [[ "$OSL_BREW_INSTALL_PACKAGES" == "" ]] ; then
         robin-map \
         tbb \
         "
+    # LLVM_VERSION requests a pre-built llvm.org release instead of Homebrew's
+    if [[ "${LLVM_VERSION}" == "" ]] ; then
+        OSL_BREW_INSTALL_PACKAGES+=" llvm${LLVMBREWVER}"
+    fi
     if [[ "${USE_OPENVDB:=1}" != "0" ]] && [[ "${INSTALL_OPENVDB:=1}" != "0" ]] ; then
         OSL_BREW_INSTALL_PACKAGES+=" openvdb"
     fi
@@ -91,10 +94,13 @@ export PATH=${HOMEBREW_PREFIX}/opt/python/libexec/bin:$PATH
 export PYTHONPATH=${HOMEBREW_PREFIX}/lib/python${PYTHON_VERSION}/site-packages:$PYTHONPATH
 echo "PYTHONPATH=$PYTHONPATH"
 ls ${HOMEBREW_PREFIX}/lib/python${PYTHON_VERSION}
-# export PATH=${HOMEBREW_PREFIX}/opt/llvm${LLVMBREWVER}/bin:$PATH
-export LLVM_DIRECTORY=${HOMEBREW_PREFIX}/opt/llvm${LLVMBREWVER}
-export LLVM_ROOT=${HOMEBREW_PREFIX}/opt/llvm${LLVMBREWVER}
-export PATH=$LLVM_ROOT/bin:$PATH
+if [[ "${LLVM_VERSION}" != "" ]] ; then
+    source src/build-scripts/build_llvm.bash
+else
+    export LLVM_DIRECTORY=${HOMEBREW_PREFIX}/opt/llvm${LLVMBREWVER}
+    export LLVM_ROOT=${HOMEBREW_PREFIX}/opt/llvm${LLVMBREWVER}
+    export PATH=$LLVM_ROOT/bin:$PATH
+fi
 echo LLVM_ROOT=${LLVM_ROOT}
 # ls $LLVM_ROOT
 export PATH=${HOMEBREW_PREFIX}/opt/flex/bin:${HOMEBREW_PREFIX}/opt/bison/bin:$PATH
